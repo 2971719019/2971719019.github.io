@@ -485,6 +485,32 @@ function initMusicPlayer(data) {
                 $("#volume-ico").html("<i class='fa-solid fa-volume-high'></i>");
             }
         });
+
+        /* 打开页面自动随机播放（order: 'random' 已随机选好第一首） */
+        // 浏览器通常拦截无交互的有声自动播放：先尝试直接播放，被拦截时在用户首次交互后开始
+        const gestureEvents = ["pointerdown", "touchstart", "click"];
+        const startOnGesture = function () {
+            gestureEvents.forEach(function (evt) {
+                document.removeEventListener(evt, startOnGesture, true);
+            });
+            if (ap.paused) {
+                ap.play();
+            }
+        };
+        ap.play();
+        setTimeout(function () {
+            if (ap.paused) {
+                gestureEvents.forEach(function (evt) {
+                    document.addEventListener(evt, startOnGesture, true);
+                });
+                iziToast.info({
+                    timeout: 4000,
+                    icon: "fa-solid fa-circle-play",
+                    displayMode: "replace",
+                    message: "浏览器限制了自动播放，点击页面任意位置开始播放音乐",
+                });
+            }
+        }, 800);
 }
 
 try {
