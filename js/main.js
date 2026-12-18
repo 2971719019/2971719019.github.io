@@ -152,33 +152,71 @@ $("#hitokoto").click(function () {
   }
 });
 
-// 获取天气
-// 请前往 https://www.mxnzp.com/doc/list 申请 app_id 和 app_secret
-const mainKey = "c577e8a40049cf51879ff72c9dc1ae8e"; // 高德开发者 Key
+// 获取天气（无需 API Key：ipwho.is 定位 + Open-Meteo 天气）
+// 定位基于访问者 IP；若开启了代理，会显示代理出口所在城市
+const weatherCodeMap = {
+  0: "晴",
+  1: "晴间多云",
+  2: "多云",
+  3: "阴",
+  45: "雾",
+  48: "雾凇",
+  51: "小毛毛雨",
+  53: "毛毛雨",
+  55: "大毛毛雨",
+  56: "冻毛毛雨",
+  57: "强冻毛毛雨",
+  61: "小雨",
+  63: "中雨",
+  65: "大雨",
+  66: "冻雨",
+  67: "强冻雨",
+  71: "小雪",
+  73: "中雪",
+  75: "大雪",
+  77: "雪粒",
+  80: "阵雨",
+  81: "强阵雨",
+  82: "暴雨",
+  85: "阵雪",
+  86: "强阵雪",
+  95: "雷阵雨",
+  96: "雷阵雨伴冰雹",
+  99: "强雷阵雨伴冰雹",
+};
+
+const windDir = (deg) => {
+  const dirs = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
+  return dirs[Math.round(deg / 45) % 8] + "风";
+};
+
+const windLevel = (kmh) => {
+  const thresholds = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+  let level = 0;
+  for (const t of thresholds) {
+    if (kmh >= t) level++;
+    else break;
+  }
+  return level;
+};
+
 const getWeather = () => {
-  fetch(`https://restapi.amap.com/v3/ip?key=${mainKey}`)
+  fetch("https://ipwho.is/")
     .then((response) => response.json())
-    .then((res) => {
-      const adcode = res.adcode;
-      $("#city_text").html(res.city);
-      fetch(
-        `https://restapi.amap.com/v3/weather/weatherInfo?key=${mainKey}&city=${adcode}`
+    .then((loc) => {
+      if (!loc.success) throw new Error("定位失败");
+      $("#city_text").html(loc.city || loc.region || "未知");
+      return fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&timezone=auto`
       )
         .then((response) => response.json())
         .then((res) => {
-          if (res.status) {
-            $("#wea_text").html(res.lives[0].weather);
-            $("#tem_text").html(res.lives[0].temperature + "°C&nbsp;");
-            $("#win_text").html(res.lives[0].winddirection + "风");
-            $("#win_speed").html(res.lives[0].windpower + "级");
-          } else {
-            console.error("天气信息获取失败");
-            iziToast.show({
-              timeout: 2000,
-              icon: "fa-solid fa-cloud-sun",
-              message: "天气信息获取失败",
-            });
-          }
+          const cur = res.current;
+          if (!cur) throw new Error("天气数据为空");
+          $("#wea_text").html(weatherCodeMap[cur.weather_code] || "未知");
+          $("#tem_text").html(Math.round(cur.temperature_2m) + "°C&nbsp;");
+          $("#win_text").html(windDir(cur.wind_direction_10m));
+          $("#win_speed").html(windLevel(cur.wind_speed_10m) + "级");
         });
     })
     .catch((err) => {
