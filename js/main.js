@@ -5,6 +5,17 @@ GitHub：https://github.com/imsyy/home
 版权所有，请勿删除
 */
 
+// 兼容处理：若 iziToast 未能加载（CDN 故障），提供空实现，避免后续脚本中断
+if (typeof iziToast === "undefined") {
+  window.iziToast = {
+    settings: function () {},
+    show: function () {},
+    info: function () {},
+    success: function () {},
+    warning: function () {},
+    error: function () {},
+  };
+}
 //弹窗样式
 iziToast.settings({
   timeout: 10000,
